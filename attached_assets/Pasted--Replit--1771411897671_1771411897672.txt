@@ -1,0 +1,205 @@
+تمام يا سمير. بدنا “نقوّي” الناتج في Replit مش بتكبير النص… بل بتعديل آلية الملء + قواعد الجودة + مصادر الإدخال.
+هنا وصفة عملية (تقدر تبعتها لريبلت أو تطبقها بنفسك):
+
+1) خفّف الذكاء… وزوّد الـ Grounding
+بدل ما يولّد S0/S1 من “قصة خام”، خليه يولّد من مصادر مهيكلة:
+
+
+problem.txt (القصة الخام) مشكلة
+
+
+
+
+(اختياري) task-board-*.json من cp/pd
+
+
+
+
+
+
+Book1.xlsx لو فيه قيم/أرقام/أسئلة (يعطي evidence)
+
+
+
+
+قاعدة: إذا عندك JSON من cp/pd → اعتبره المصدر الأساسي.
+إذا لا → استخرج منه حقول قبل توليد المرحلة.
+
+2) أضف خطوة “Extractor” قبل Template Fill
+بدك Replit يعمل خطوتين بدل خطوة وحدة:
+Step A — Extract
+حوّل القصة إلى كائن منظم (S0 facts) قبل أي كتابة:
+S0_FACTS (لازم يطلع):
+
+
+core_problem (جملة واحدة قوية)
+
+
+harm (3 أضرار ممنوعة)
+
+
+failure_modes (5 نقاط)
+
+
+governance_gaps (3 نقاط: assignment, closure approval, serial tracking)
+
+
+evidence_examples (3 أمثلة من النص)
+
+
+constraints (2–5)
+
+
+out_of_scope (3)
+
+
+success_criteria (3 “hard”)
+
+
+Step B — Fill Template
+بعدها فقط املأ:
+
+
+stage.description
+
+
+insight/outcome/direction
+
+
+gateChecklist
+
+
+evidence.description/justification/owner
+
+
+
+هذا لحاله بطلع “أقوى” لأن النص صار مُثبت facts مش كلام عام.
+
+
+3) Quality Gate داخل Replit (قبل ما يرفع GitHub)
+اعمل Validator بسيط: إذا فشل، ما يرفع، ويعيد توليد مع “tightening”.
+قواعد قوة S0 (Hard):
+
+
+الوصف يحتوي على الأقل 3 أمثلة من النص (Serial / Closure / Dashboard mismatch / Server errors)
+
+
+الـ gateChecklist يحتوي 5 أسئلة على الأقل
+
+
+Insight لازم يذكر Governance failure (مش فقط bug)
+
+
+Outcome لازم يكون تعريف مشكلة رسمي مش “تحسين النظام”
+
+
+ممنوع كلمات حلول (مثل: “نطور بLaravel/Next/DB جديدة”) في S0
+
+
+قواعد قوة S1 (Hard):
+
+
+Actors ≥ 4 (مالك التذكرة، رئيس القسم، رئيس الفريق، مهندس/فني…)
+
+
+5-step flow موجود فعليًا (مش كلام عام)
+
+
+Rules تشمل الثلاثة اللي قلتهم أنت حرفيًا:
+
+
+لا عمل دون إسناد
+
+
+لا تحويل حالة قبل الإسناد
+
+
+لا إغلاق قبل معاينة القسم الطالب
+
+
+
+
+Out-of-scope واضح
+
+
+إذا أي شرط ناقص → regenerate مرة واحدة تلقائيًا.
+
+4) Prompt Tuning بسيط “بدون هبد”
+بدل ما تقول للموديل: “اعمل S0”
+قله: “املأ القالب باستخدام Facts التالية” (grounding).
+مثال Prompt للـ LLM داخل Replit:
+You must produce S0 using only these extracted facts (do not invent):
+{S0_FACTS_JSON}
+
+Write:
+- stage.description (strong, includes 3 concrete examples)
+- insight.description (governance + data integrity)
+- outcome.description (formal problem statement)
+- direction.description (no tech stack, only conceptual direction)
+- gateChecklist (5 items)
+- evidence.description + justification + owner
+Return JSON patch only (fields to fill).
+
+ثم Replit يطبق الـ patch على الـ template JSON.
+
+5) “تقوية S0” من ملفاتك الحالية بسرعة
+من نص المشكلة مشكلة لازم تضمن الكلمات/الأمثلة التالية تظهر داخل S0 description/gate:
+
+
+dashboard أرقام متضاربة
+
+
+الإغلاق بدون موافقة المستفيد
+
+
+عدم تسجيل serial number (مثال 5 طلبات سونار)
+
+
+server errors / تعليق / عدم حفظ / عدم توفر
+
+
+أدوار فرق: رئيس فريق/قسم/مالك تذكرة/مهندسين/فنيين/عمال
+
+
+هذه هي “الذهب” اللي لازم يدخل S0.
+
+6) تعديل عملي جداً في Replit (Pseudo-flow)
+هيك Pipeline:
+
+
+read inputs (problem.txt + task-board.json optional)
+
+
+extractFacts()
+
+
+fillTemplateWithPatch()
+
+
+validateStageQuality()
+
+
+if fail → tightenPrompt + regenerate once
+
+
+push to GitHub
+
+
+
+ابعت لريبلت هذه الرسالة المختصرة (انسخها)
+Please refactor generation into two steps:
+A) Extract structured facts from input (S0_FACTS / S1_FACTS).
+B) Fill workflow templates using only those facts (JSON patch applied to template).
+
+Add a Quality Validator before GitHub push:
+S0 must include 3 concrete examples (dashboard mismatch, closure w/o approval, missing serial example, server errors).
+S1 must include 4+ actors, explicit 5-step flow, and the 3 hard rules:
+- no work without assignment
+- no status change before assignment
+- no closure before requester verification
+If validation fails, auto-regenerate once with tighter prompt.
+
+
+إذا بدك أسرع خطوة الآن:
+قلّي “بدّي Facts Extractor”
+وأكتب لك شكل S0_FACTS و S1_FACTS جاهز (JSON schema + مثال من مشكلتك) عشان تحطه مباشرة في Replit.المصادر

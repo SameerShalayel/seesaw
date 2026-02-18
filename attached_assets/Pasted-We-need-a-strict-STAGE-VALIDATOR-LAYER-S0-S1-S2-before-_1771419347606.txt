@@ -1,0 +1,107 @@
+We need a strict STAGE VALIDATOR LAYER (S0/S1/S2) before pushing artifacts to GitHub.
+
+Goal:
+Stop the model from producing weak/general content in S0/S1 and from leaking implementation/tech into S2.
+Validator must run after generation and BEFORE GitHub push.
+If validation fails: auto-regenerate once with a tighter prompt and re-validate.
+
+INPUT:
+- problem text OR structured task-board JSON (preferred)
+- generated workflow JSON (ReactFlow) for stage S0/S1/S2
+
+OUTPUT:
+- validationResult JSON:
+  { stage, pass, score, failures[], requiredFixPrompt, patchSuggestions[] }
+
+Pipeline:
+1) generateStage(stage)
+2) validateStage(stage, workflowJson)
+3) if fail -> regenerateOnceWithTighterPrompt(stage, failures)
+4) validate again
+5) if still fail -> return error + failures, DO NOT push
+6) if pass -> push to GitHub
+
+------------------------------------
+VALIDATION RULES (HARD)
+------------------------------------
+
+A) COMMON (all stages)
+- JSON must be valid.
+- Must contain required nodes: group + stage + insight + outcome + direction + gate-problem + alignment-gate + evidence-node.
+- Must contain exactly 6 edges with type "custom".
+- parentId for all child nodes must match group id.
+- exportedAt must be non-empty.
+If any common rule fails => FAIL.
+
+B) S0 DISCIPLINE (Problem Lock)
+S0 must:
+1) Include at least 3 concrete examples from the input (must mention at least 3 of these keywords):
+   - dashboard numbers mismatch / احصائيات متضاربة
+   - closure without requester approval / اغلاق بدون موافقة
+   - missing serial number / سيريال
+   - server error / تعليق / عدم حفظ / عدم توفر
+2) Outcome MUST be a formal problem statement including ALL three dimensions:
+   - Data Integrity / موثوقية البيانات
+   - Process Governance / حوكمة الاجراءات
+   - Availability/Operational stability / توفر واستقرار
+3) Direction MUST be boundaries/rules direction, NOT negation.
+   (no phrases like "لا نفكر بحلول" as primary direction)
+4) gateChecklist must be 5–7 YES/NO verification questions (NOT KPIs like "95% accuracy").
+5) Must NOT contain solutions, frameworks, or tech stacks (Laravel/Next/DB type/etc).
+If any fails => FAIL.
+
+C) S1 DISCIPLINE (Product Shape)
+S1 must:
+1) Actors >= 4 (at minimum: ticket owner/requester, department head/requester side, team lead, engineer/technician).
+2) Include an explicit 5-step flow (5 numbered steps or clearly separated steps).
+3) Must include these 3 rules verbatim in Arabic:
+   - "لا عمل دون اسناد"
+   - "لا تحويل لحالة التذكرة قبل الاسناد"
+   - "لا اغلاق نهائي قبل معاينة القسم الطالب"
+4) Outcome must describe the agreed product shape (actors+flow+rules), NOT a solution like "improve dashboard".
+5) Must NOT include architecture/stack choices.
+If any fails => FAIL.
+
+D) S2 DISCIPLINE (Conceptual Architecture Spine ONLY)
+S2 must:
+1) Contain NO tech stack / implementation hints. Hard-ban keywords:
+   - Laravel, Next.js, React, Node, PHP, CodeIgniter, database engine names, Redis, Kafka, microservices, Kubernetes, Docker, API endpoints.
+   If any banned keyword appears in stage/insight/outcome/direction => FAIL.
+2) Outcome must NOT mention ADRs, diagrams, implementation, DB design.
+3) Must include conceptual elements:
+   - conceptual components (e.g., Ticket, TicketEvent, Assignment, Acceptance, Device, Serial)
+   - state model / state machine concept
+   - governance boundaries (who can change what, approvals)
+If missing conceptual elements => FAIL.
+
+------------------------------------
+REGENERATION (TIGHTER PROMPT)
+------------------------------------
+If validation fails, regenerate once using this prompt pattern:
+
+"Regenerate Stage {Sx} workflow JSON. You MUST fix the following failures exactly:
+- {failure1}
+- {failure2}
+...
+Rules:
+- Keep layout/ids/edges unchanged.
+- Only replace allowed text fields.
+- Do not introduce banned content."
+
+Return full corrected workflow JSON.
+
+------------------------------------
+SCORING (optional)
+------------------------------------
+score = 0..100:
+- Common validity 40
+- Stage discipline 60
+Pass threshold: >= 85 AND no hard failures.
+
+------------------------------------
+DELIVERABLES REQUESTED
+------------------------------------
+Implement:
+- validateStage(stage, workflowJson, inputTextOrBoard) -> validationResult
+- regenerateOnceWithTighterPrompt(stage, failures) -> workflowJson
+- pipeline wrapper that blocks GitHub push on failure.
